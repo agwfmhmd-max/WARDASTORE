@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Warda Store</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{font-family:Cairo,sans-serif;background:#fff8fb;color:#342a32} .pink{background:#a83268}.pink2{color:#a83268}
+.card{background:white;border:1px solid #f2dce7;border-radius:18px;box-shadow:0 8px 28px #76234a0b}
+input,textarea,select{border:1px solid #e8d5df;border-radius:10px;padding:11px;width:100%;background:white}
+button{cursor:pointer}.btn{background:#a83268;color:white;border-radius:11px;padding:10px 16px;font-weight:700}.btn2{background:#fceaf2;color:#8b2855;border-radius:11px;padding:10px 16px;font-weight:700}
+</style>
+</head>
+<body>
+<header class="bg-white border-b border-pink-100 sticky top-0 z-20">
+ <div class="max-w-7xl mx-auto p-4 flex justify-between items-center">
+  <div><div class="text-2xl font-black pink2">🌸 Warda Store</div><div class="text-xs text-gray-500">تسوقي بثقة وأناقة</div></div>
+  <div class="flex gap-2"><button class="btn2" onclick="showCart()">السلة <span id="cartCount">0</span></button><button class="btn" onclick="openAuth()">دخول الإدارة</button></div>
+ </div>
+</header>
+<main class="max-w-7xl mx-auto p-4">
+ <section class="rounded-3xl p-8 md:p-12 text-white mb-7" style="background:linear-gradient(120deg,#8e2857,#d66a9c)">
+  <h1 class="text-3xl md:text-5xl font-black mb-3">مرحباً بك في Warda Store</h1><p>اكتشفي منتجاتنا واختاري ما يناسبك.</p>
+  <div class="mt-5 max-w-xl"><input id="search" placeholder="ابحثي عن منتج..." oninput="renderProducts()"></div>
+ </section>
+ <div id="notice" class="mb-4 text-sm"></div>
+ <section id="products" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4"></section>
+ <section id="dashboard" class="hidden mt-8 card p-5">
+  <div class="flex flex-wrap justify-between gap-3 items-center"><div><h2 class="text-2xl font-black">لوحة الإدارة</h2><p id="who" class="text-sm text-gray-500"></p></div><button class="btn2" onclick="logout()">تسجيل الخروج</button></div>
+  <div id="superTools" class="hidden mt-5 border-t pt-4">
+   <h3 class="font-bold text-lg mb-3">إدارة المتجر والصلاحيات</h3>
+   <div class="grid md:grid-cols-3 gap-3">
+    <label>اسم المتجر<input id="storeName" value="Warda Store"></label>
+    <label>واتساب المتجر<input id="storeWa" value="+22220479962"></label>
+    <label>المساحة المخصصة (MB)<input id="quota" type="number" value="1024"></label>
+   </div>
+   <button class="btn mt-3" onclick="saveStoreSettings()">حفظ الإعدادات</button>
+   <div class="mt-5 grid md:grid-cols-3 gap-3">
+    <label>بريد المستخدم المسجل<input id="memberEmail" type="email" placeholder="owner@example.com"></label>
+    <label>نوع الحساب<select id="memberRole"><option value="store_admin">مشرفة المتجر</option><option value="subscriber">مشترك</option></select></label>
+    <div class="flex items-end"><button class="btn w-full" onclick="addMember()">ربط المستخدم بالمتجر</button></div>
+   </div>
+   <p class="text-xs text-gray-500 mt-2">يجب أن يسجل المستخدم حساباً أولاً بالبريد المدخل. يمكن إدارة الصلاحيات التفصيلية من جداول member_permissions بعد ربطه.</p>
+  </div>
+  <div id="productTools" class="hidden mt-6 border-t pt-4">
+   <h3 class="font-bold text-lg mb-3">إضافة منتج</h3>
+   <form id="productForm" class="grid md:grid-cols-2 gap-3">
+    <input id="pName" required placeholder="اسم المنتج"><input id="pPrice" type="number" min="0" step=".01" required placeholder="السعر MRU">
+    <input id="pCategory" placeholder="التصنيف"><input id="pQty" type="number" min="0" value="0" placeholder="الكمية">
+    <textarea id="pDesc" class="md:col-span-2" placeholder="وصف المنتج"></textarea>
+    <input id="pFiles" type="file" accept="image/*" multiple class="md:col-span-2">
+    <button class="btn md:col-span-2">إضافة المنتج</button>
+   </form>
+  </div>
+  <div id="orderTools" class="hidden mt-6 border-t pt-4"><h3 class="font-bold text-lg mb-3">الطلبات الواردة</h3><div id="orders" class="space-y-3"></div></div>
+  <div id="walletTools" class="hidden mt-6 border-t pt-4">
+   <h3 class="font-bold text-lg mb-3">محافظ الدفع</h3>
+   <div class="grid md:grid-cols-3 gap-3"><input id="walletName" placeholder="اسم المحفظة"><input id="walletNumber" placeholder="رقم الحساب"><button class="btn" onclick="addWallet()">إضافة محفظة</button></div><div id="walletList" class="mt-3"></div>
+  </div>
+ </section>
+</main>
+<div id="modal" class="hidden fixed inset-0 bg-black/50 z-50 p-3 overflow-auto"><div class="max-w-lg mx-auto mt-10 bg-white rounded-2xl p-5">
+ <div class="flex justify-between mb-4"><h3 id="modalTitle" class="font-black text-xl">تسجيل الدخول</h3><button onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<script>
+const SUPABASE_URL='https://ybjqdffuvevsazkqolvf.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_WEY2UMhHhVtS_be-2eNJ9w_NFBLywUY';
+const db=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+let store=null,user=null,profile=null,membership=null,products=[],cart=[];
+const $=id=>document.getElementById(id);
+const money=n=>Number(n||0).toLocaleString('ar-MR')+' MRU';
+function msg(t,err=false){$('notice').innerHTML=`<div class="p-3 rounded-xl ${err?'bg-red-50 text-red-700':'bg-green-50 text-green-700'}">${t}</div>`}
+function openAuth(){ $('modalTitle').textContent='دخول الإدارة'; $('modalBody').innerHTML=`<form id="authForm" class="space-y-3"><input id="email" type="email" required placeholder="البريد الإلكتروني"><input id="password" type="password" required placeholder="كلمة المرور"><button class="btn w-full">دخول</button><p class="text-xs text-gray-500">أنشئ حساب المشرف الرئيسي في Supabase Auth أولاً بالبريد agwfmhmd@gmail.com.</p></form>`; $('modal').classList.remove('hidden'); $('authForm').onsubmit=login}
+function closeModal(){$('modal').classList.add('hidden')}
+async function login(e){e.preventDefault();const {data,error}=await db.auth.signInWithPassword({email:$('email').value,password:$('password').value});if(error)return alert(error.message);user=data.user;closeModal();await loadSession()}
+async function logout(){await db.auth.signOut();user=null;profile=null;membership=null;$('dashboard').classList.add('hidden');msg('تم تسجيل الخروج')}
+async function loadSession(){
+ const {data:p,error}=await db.from('profiles').select('*').eq('id',user.id).single();if(error){msg(error.message,true);return}profile=p;
+ const {data:s}=await db.from('stores').select('*').eq('name','Warda Store').limit(1).maybeSingle();store=s;
+ if(profile.system_role==='super_admin'&&!store){const {data:id,error:be}=await db.rpc('bootstrap_warda_store');if(be){msg(be.message,true);return}const {data:s2}=await db.from('stores').select('*').eq('id',id).single();store=s2}
+ if(!store){msg('لم يتم إعداد المتجر بعد. تواصل مع المشرف الرئيسي.',true);return}
+ const {data:m}=await db.from('store_members').select('*').eq('store_id',store.id).eq('user_id',user.id).eq('active',true).maybeSingle();membership=m;
+ $('dashboard').classList.remove('hidden');$('who').textContent=profile.email+' — '+(profile.system_role==='super_admin'?'المشرف الرئيسي':membership?.member_role==='store_admin'?'مشرفة المتجر':'مشترك');
+ const isSuper=profile.system_role==='super_admin', isMember=!!membership;
+ $('superTools').classList.toggle('hidden',!isSuper);
+ $('productTools').classList.toggle('hidden',!isSuper&&!isMember);
+ $('orderTools').classList.toggle('hidden',!isSuper&&!isMember);
+ $('walletTools').classList.toggle('hidden',!isSuper&&!isMember);
+ if(isSuper){$('storeName').value=store.name;$('storeWa').value=store.whatsapp_number;$('quota').value=Math.round(store.storage_limit_bytes/1048576)}
+ await loadOrders();await loadWallets();
+}
+async function loadProducts(){const {data,error}=await db.from('products').select('*,product_media(file_path,media_type)').eq('active',true).order('created_at',{ascending:false});if(error){msg(error.message,true);return}products=data||[];renderProducts()}
+function renderProducts(){let q=($('search').value||'').toLowerCase();let rows=products.filter(p=>(p.name+' '+(p.description||'')+' '+(p.category||'')).toLowerCase().includes(q));$('products').innerHTML=rows.map(p=>{let media=p.product_media?.[0];let src=media?`${SUPABASE_URL}/storage/v1/object/public/product-media/${media.file_path}`:'';return `<article class="card overflow-hidden"><div class="aspect-square bg-pink-50">${src?`<img src="${src}" class="w-full h-full object-cover">`:'<div class="h-full flex items-center justify-center text-5xl">🌸</div>'}</div><div class="p-3"><div class="font-bold">${esc(p.name)}</div><div class="text-xs text-gray-500 my-1">${esc(p.category||'')}</div><div class="pink2 font-black">${money(p.price)}</div><button class="btn w-full mt-3" onclick="addCart('${p.id}')">أضف إلى السلة</button></div></article>`}).join('')||'<p class="col-span-full text-center p-10">لا توجد منتجات حالياً</p>'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function addCart(id){let p=products.find(x=>x.id===id);let x=cart.find(x=>x.id===id);if(x)x.qty++;else cart.push({id,qty:1,product:p});$('cartCount').textContent=cart.reduce((a,x)=>a+x.qty,0)}
+function showCart(){if(!cart.length)return alert('السلة فارغة');$('modalTitle').textContent='سلة المشتريات';let total=cart.reduce((a,x)=>a+x.product.price*x.qty,0);$('modalBody').innerHTML=`${cart.map(x=>`<div class="py-2 border-b flex justify-between"><span>${esc(x.product.name)} × ${x.qty}</span><b>${money(x.product.price*x.qty)}</b></div>`).join('')}<div class="font-black text-xl my-3">الإجمالي: ${money(total)}</div><form id="checkout" class="space-y-2"><input id="cname" required placeholder="اسم العميل"><input id="cphone" required placeholder="رقم واتساب العميل"><input id="sender" required placeholder="رقم الهاتف الذي أرسل منه المبلغ"><select id="wallet" required><option value="">اختر المحفظة</option></select><div id="walletDetails" class="text-sm pink2"></div><input id="receipt" type="file" accept="image/*,application/pdf" required><button class="btn w-full">إرسال الطلب للمراجعة</button></form>`;$('modal').classList.remove('hidden');loadPublicWallets();$('wallet').onchange=()=>{let w=window.publicWallets?.find(w=>w.id===$('wallet').value);$('walletDetails').textContent=w?`حوّل إلى ${w.wallet_name}: ${w.account_number}`:''};$('checkout').onsubmit=submitOrder}
+async function loadPublicWallets(){let {data}=await db.from('wallets').select('id,wallet_name,account_number').eq('store_id',store?.id||'00000000-0000-0000-0000-000000000000').eq('active',true);window.publicWallets=data||[];$('wallet').innerHTML='<option value="">اختر المحفظة</option>'+window.publicWallets.map(w=>`<option value="${w.id}">${esc(w.wallet_name)}</option>`).join('')}
+async function submitOrder(e){e.preventDefault();if(!store){alert('المتجر غير مهيأ');return}let wallet=window.publicWallets.find(w=>w.id===$('wallet').value);if(!wallet)return;let subtotal=cart.reduce((a,x)=>a+x.product.price*x.qty,0);let file=$('receipt').files[0];let path=`${store.id}/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;let up=await db.storage.from('receipts').upload(path,file);if(up.error)return alert(up.error.message);
+let {data:order,error}=await db.from('orders').insert({store_id:store.id,customer_name:$('cname').value,customer_phone:$('cphone').value,sender_phone:$('sender').value,payment_wallet_id:wallet.id,payment_wallet_name:wallet.wallet_name,subtotal,discount_amount:0,total_amount:subtotal,receipt_path:path,status:'pending_review'}).select().single();if(error)return alert(error.message);
+let items=cart.map(x=>({order_id:order.id,product_id:x.id,owner_user_id:x.product.owner_user_id,product_name:x.product.name,quantity:x.qty,unit_price:x.product.price,line_total:x.product.price*x.qty}));let ins=await db.from('order_items').insert(items);if(ins.error)return alert(ins.error.message);
+let textMsg=`طلب جديد من Warda Store\nرقم الطلب: ${order.order_number}\nالعميل: ${$('cname').value}\nالهاتف: ${$('cphone').value}\nالإجمالي: ${money(subtotal)}\nالحالة: قيد مراجعة إيصال الدفع`;
+window.open(`https://wa.me/${(store.whatsapp_number||'+22220479962').replace(/\D/g,'')}?text=${encodeURIComponent(textMsg)}`,'_blank');
+cart=[];$('cartCount').textContent='0';closeModal();alert('تم استلام طلبك وهو الآن قيد مراجعة الدفع.');}
+$('productForm').onsubmit=async e=>{e.preventDefault();let {data,error}=await db.from('products').insert({store_id:store.id,owner_user_id:user.id,name:$('pName').value,description:$('pDesc').value,category:$('pCategory').value,price:Number($('pPrice').value),quantity:Number($('pQty').value),track_quantity:true}).select().single();if(error)return alert(error.message);for(let f of $('pFiles').files){let path=`${store.id}/${data.id}/${crypto.randomUUID()}-${f.name.replace(/[^a-zA-Z0-9._-]/g,'_')}`;let up=await db.storage.from('product-media').upload(path,f);if(up.error){alert(up.error.message);continue}await db.from('product_media').insert({product_id:data.id,store_id:store.id,file_path:path,media_type:f.type.startsWith('video')?'video':'image',byte_size:f.size})}e.target.reset();await loadProducts();alert('تمت إضافة المنتج')}
+async function loadOrders(){if(!$('orders'))return;let {data,error}=await db.from('orders').select('*,order_items(*)').eq('store_id',store.id).order('created_at',{ascending:false});if(error){$('orders').textContent=error.message;return}$('orders').innerHTML=(data||[]).map(o=>`<div class="border rounded-xl p-3"><div class="font-bold">طلب #${o.order_number} — ${esc(o.customer_name)}</div><div class="text-sm">هاتف: ${esc(o.customer_phone)} | المبلغ: ${money(o.total_amount)} | الحالة: ${esc(o.status)}</div><div class="text-sm my-2">${(o.order_items||[]).map(i=>`${esc(i.product_name)} × ${i.quantity}`).join('، ')}</div>${o.receipt_path?`<button class="btn2" onclick="viewReceipt('${o.receipt_path}')">عرض الإيصال</button>`:''}${o.status==='pending_review'?` <button class="btn" onclick="verify('${o.id}',true)">تأكيد الدفع</button> <button class="btn2" onclick="verify('${o.id}',false)">رفض</button>`:''}</div>`).join('')||'لا توجد طلبات'}
+async function viewReceipt(path){let {data,error}=await db.storage.from('receipts').createSignedUrl(path,300);if(error)return alert(error.message);window.open(data.signedUrl,'_blank')}
+async function verify(id,accept){let reason=accept?null:prompt('سبب رفض الدفع؟');if(!accept&&!reason)return;let {error}=await db.rpc('verify_order',{p_order:id,p_accept:accept,p_reason:reason});if(error)return alert(error.message);await loadOrders();alert('تم تحديث حالة الطلب.')}
+async function addWallet(){let {error}=await db.from('wallets').insert({store_id:store.id,owner_user_id:user.id,wallet_name:$('walletName').value,account_number:$('walletNumber').value});if(error)return alert(error.message);$('walletName').value='';$('walletNumber').value='';loadWallets()}
+async function loadWallets(){let {data}=await db.from('wallets').select('*').eq('store_id',store.id);$('walletList').innerHTML=(data||[]).map(w=>`<div class="p-2 border-b">${esc(w.wallet_name)} — ${esc(w.account_number)}</div>`).join('')}
+async function saveStoreSettings(){let {error}=await db.from('stores').update({name:$('storeName').value,whatsapp_number:$('storeWa').value,storage_limit_bytes:Number($('quota').value)*1048576}).eq('id',store.id);if(error)return alert(error.message);alert('حُفظت الإعدادات')}
+async function addMember(){let {data,error}=await db.rpc('add_store_member',{p_store:store.id,p_email:$('memberEmail').value,p_role:$('memberRole').value});if(error)return alert(error.message);alert('تم ربط الحساب بالمتجر. رقم العضوية: '+data)}
+async function init(){const {data}=await db.auth.getSession();if(data.session){user=data.session.user;await loadSession()}await loadProducts()}
+db.auth.onAuthStateChange(async(_event,session)=>{if(session&&!profile){user=session.user;await loadSession()}});
+init();
+</script>
+</body></html>
